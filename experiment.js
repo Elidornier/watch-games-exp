@@ -288,13 +288,25 @@ const saveTrials = CONFIG.DATAPIPE_EXPERIMENT_ID ? [{
   data_string: () => jsPsych.data.get().csv(),
 }] : [];
 
+// Did the upload to DataPipe succeed? (false if no upload was configured)
+function saved() {
+  const p = jsPsych.data.get().filter({ trial_type: "pipe" }).values()[0];
+  return Boolean(p && p.success);
+}
+
 const finish = {
   type: jsPsychHtmlButtonResponse,
-  stimulus: CONFIG.DATAPIPE_EXPERIMENT_ID
+  // If the upload failed (or none is configured), don't claim the data were saved:
+  // offer a download so the participant can email the file instead.
+  stimulus: () => saved()
     ? "<h2>Thank you!</h2><p>Your answers have been saved. You can close this tab.</p>"
-    : "<h2>Thank you!</h2><p>(Test mode: no upload configured.) Click below to download the data.</p>",
-  choices: CONFIG.DATAPIPE_EXPERIMENT_ID ? [] : ["Download data (CSV)"],
-  on_finish: () => { if (!CONFIG.DATAPIPE_EXPERIMENT_ID) jsPsych.data.get().localSave("csv", `watchgames_${PID}.csv`); },
+    : CONFIG.DATAPIPE_EXPERIMENT_ID
+      ? `<h2>Thank you!</h2><p><b>There was a problem saving your answers.</b>
+         Please click below to download them, and email the file to the researchers
+         (see the consent page). Sorry for the trouble!</p>`
+      : "<h2>Thank you!</h2><p>(Test mode: no upload configured.) Click below to download the data.</p>",
+  choices: () => (saved() ? [] : ["Download my answers (CSV)"]),
+  on_finish: () => { if (!saved()) jsPsych.data.get().localSave("csv", `watchgames_${PID}.csv`); },
   data: { task: "end" },
 };
 
