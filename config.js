@@ -2,7 +2,7 @@
 const CONFIG = {
   // DataPipe experiment ID (from pipe.jspsych.org). Leave "" to run without
   // uploading: data are then offered as a download at the end (for testing).
-  DATAPIPE_EXPERIMENT_ID: "",
+  DATAPIPE_EXPERIMENT_ID: "NbLsXdpwzbCk",
 
   // Shown on the consent page. MUST be replaced with the approved wording
   // before running real participants (ask Katie / the 9.66 TAs which protocol).
