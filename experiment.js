@@ -306,8 +306,8 @@ const finish = {
     ? "<h2>Thank you!</h2><p>Your answers have been saved. You can close this tab.</p>"
     : UPLOAD
       ? `<h2>Thank you!</h2><p><b>There was a problem saving your answers.</b>
-         Please click below to download them, and email the file to the researchers
-         (see the consent page). Sorry for the trouble!</p>`
+         Please click below to download them, and send the file to whoever shared this
+         survey with you. Sorry for the trouble!</p>`
       : "<h2>Thank you!</h2><p>(Test mode: no upload configured.) Click below to download the data.</p>",
   choices: () => (saved() ? [] : ["Download my answers (CSV)"]),
   on_finish: () => { if (!saved()) jsPsych.data.get().localSave("csv", `watchgames_${PID}.csv`); },
@@ -338,11 +338,12 @@ function pickShortClips(stimuli) {
 
 const versionChoice = {
   type: jsPsychHtmlButtonResponse,
-  stimulus: `<h2>Choose a version</h2>
+  stimulus: `<h2>Pick your version</h2>
     <p>Both versions teach you the same four games. They differ only in how many matches you watch.</p>
-    <p><b>Short:</b> 4 matches, about 5 minutes.<br>
-       <b>Long:</b> 16 matches, about 15–20 minutes. This helps us more, if you have the time!</p>`,
-  choices: ["Short (about 5 min)", "Long (about 15–20 min)"],
+    <p><b>Short (~5 minutes):</b> 4 matches. Perfect for a mini study break.<br>
+       <b>Long (~15 minutes):</b> 16 matches. If you want to procrastinate a little more
+       (and it helps us even more!).</p>`,
+  choices: ["Short (~5 min)", "Long (~15 min)"],
   data: { task: "version_choice" },
   on_finish: data => {
     VERSION = data.response === 0 ? "short" : "long";
