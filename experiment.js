@@ -6,6 +6,8 @@
 
 const params = new URLSearchParams(window.location.search);
 const DEBUG = params.get("debug") === "1";
+// Upload to DataPipe unless none is configured or the URL has ?nosave=1 (for our own testing).
+const UPLOAD = Boolean(CONFIG.DATAPIPE_EXPERIMENT_ID) && params.get("nosave") !== "1";
 const ANIM = DEBUG ? 0 : CONFIG.ANIMATION_MS;
 const PID = params.get("pid") || Math.random().toString(36).slice(2, 12);
 
@@ -197,7 +199,7 @@ const rulesPages = [
      ${picture(D, "X wins (diagonal counts).", D)}</div>`,
 
   `<h2>Your task</h2>
-   <p>You will watch the start of <b>16 matches</b>. In each, you are <b>not told which game</b> is being played.
+   <p>You will watch the start of <b>__N_CLIPS__ matches</b>. In each, you are <b>not told which game</b> is being played.
    Each match is one of the four games, and each match has different players.</p>
    <p>The players vary a lot: some are people who just learned the game, some are computer players,
    and they range from strong to playing almost at random.</p>
@@ -211,7 +213,9 @@ const rulesPages = [
 
 const rules = {
   type: jsPsychInstructions,
-  pages: rulesPages.map(p => `<div style="max-width:760px;margin:auto">${p}</div>`),
+  // A function, so the number of clips matches the version the participant chose.
+  pages: () => rulesPages.map(p => `<div style="max-width:760px;margin:auto">
+    ${p.replace("__N_CLIPS__", CLIPS[VERSION].length)}</div>`),
   show_clickable_nav: true,
   data: { task: "rules" },
 };
@@ -280,7 +284,7 @@ const strategy = {
   data: { task: "strategy" },
 };
 
-const saveTrials = CONFIG.DATAPIPE_EXPERIMENT_ID ? [{
+const saveTrials = UPLOAD ? [{
   type: jsPsychPipe,
   action: "save",
   experiment_id: CONFIG.DATAPIPE_EXPERIMENT_ID,
@@ -300,7 +304,7 @@ const finish = {
   // offer a download so the participant can email the file instead.
   stimulus: () => saved()
     ? "<h2>Thank you!</h2><p>Your answers have been saved. You can close this tab.</p>"
-    : CONFIG.DATAPIPE_EXPERIMENT_ID
+    : UPLOAD
       ? `<h2>Thank you!</h2><p><b>There was a problem saving your answers.</b>
          Please click below to download them, and email the file to the researchers
          (see the consent page). Sorry for the trouble!</p>`
@@ -314,19 +318,66 @@ const finish = {
 // Assemble and run
 // ---------------------------------------------------------------------------
 
-fetch("stimuli.json")
-  .then(r => r.json())
-  .then(stim => {
-    const clips = jsPsych.randomization.shuffle(stim.stimuli);
+// Two versions. The participant chooses one right after consent.
+//   long:  all 16 clips (about 15-20 min)
+//   short: 4 clips, one per game, 2 from the training half and 2 from the test half
+//          (about 5 min). Across short-version participants every clip is equally likely,
+//          so all 16 clips still get rated and both halves stay balanced.
+let VERSION = "long";
+const CLIPS = { long: [], short: [] };
+
+function pickShortClips(stimuli) {
+  const games = Object.keys(GAME_INFO);
+  const trainGames = new Set(jsPsych.randomization.sampleWithoutReplacement(games, 2));
+  return games.map(g => {
+    const split = trainGames.has(g) ? "train" : "test";
+    const options = stimuli.filter(c => c.true_game === g && c.split === split);
+    return jsPsych.randomization.sampleWithoutReplacement(options, 1)[0];
+  });
+}
+
+const versionChoice = {
+  type: jsPsychHtmlButtonResponse,
+  stimulus: `<h2>Choose a version</h2>
+    <p>Both versions teach you the same four games. They differ only in how many matches you watch.</p>
+    <p><b>Short:</b> 4 matches, about 5 minutes.<br>
+       <b>Long:</b> 16 matches, about 15–20 minutes. This helps us more, if you have the time!</p>`,
+  choices: ["Short (about 5 min)", "Long (about 15–20 min)"],
+  data: { task: "version_choice" },
+  on_finish: data => {
+    VERSION = data.response === 0 ? "short" : "long";
     jsPsych.data.addProperties({
-      pid: PID, debug: DEBUG, game_order: GAME_ORDER.join(","),
-      clip_order: clips.map(c => c.id).join(","), started: new Date().toISOString(),
+      version: VERSION, clip_order: CLIPS[VERSION].map(c => c.id).join(","),
     });
-    const timeline = [consent, tutorial, clipTimeline(stim.practice, 0, clips.length),
+  },
+};
+
+// The main block for one version; only the chosen one runs.
+function mainBlock(version) {
+  const clips = CLIPS[version];
+  return {
+    timeline: [
       { type: jsPsychHtmlButtonResponse, choices: ["Begin"], data: { task: "begin_main" },
         stimulus: `<h3>That's the practice done.</h3><p>Now the ${clips.length} real clips.
                    Remember: each clip is a new match, and the game could be any of the four.</p>` },
       ...clips.map((c, i) => clipTimeline(c, i + 1, clips.length)),
+    ],
+    conditional_function: () => VERSION === version,
+  };
+}
+
+fetch("stimuli.json")
+  .then(r => r.json())
+  .then(stim => {
+    CLIPS.long = jsPsych.randomization.shuffle(stim.stimuli);
+    CLIPS.short = jsPsych.randomization.shuffle(pickShortClips(stim.stimuli));
+    // Practice: only the first 2 of X's moves, to keep it quick.
+    const practice = { ...stim.practice, n_x_moves: 2, moves: stim.practice.moves.slice(0, 3) };
+    jsPsych.data.addProperties({
+      pid: PID, debug: DEBUG, game_order: GAME_ORDER.join(","), started: new Date().toISOString(),
+    });
+    const timeline = [consent, versionChoice, tutorial, clipTimeline(practice, 0, 0),
+      mainBlock("short"), mainBlock("long"),
       background, strategy, ...saveTrials, finish];
     jsPsych.run(timeline);
   })

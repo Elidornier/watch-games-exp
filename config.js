@@ -10,7 +10,7 @@ const CONFIG = {
     <p><b>[PLACEHOLDER CONSENT TEXT — replace before collecting real data.]</b></p>
     <p>This study is part of a class project for MIT 9.66 (Computational Cognitive Science).
     You will watch short clips of board games and answer questions about them.
-    It takes about 15–20 minutes. Participation is voluntary and you may stop at any time.
+    It takes about 5 minutes (short version) or 15–20 minutes (long version); you choose on the next page. Participation is voluntary and you may stop at any time.
     We record your answers and response times, but not your name or any identifying information.</p>
     <p>Contact: [student names and emails]</p>`,
 
