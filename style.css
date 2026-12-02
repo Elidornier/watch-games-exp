@@ -8,7 +8,10 @@
   --new: #f4c430;
 }
 body { background: var(--bg); color: #222; }
-.jspsych-content { max-width: 1050px; text-align: left; }
+/* Extra space at the bottom so the Continue button isn't jammed against the
+   bottom edge of a phone screen (participant feedback). */
+.jspsych-content { max-width: 1050px; text-align: left; padding-bottom: 120px; }
+.jspsych-btn { font-size: 16px; padding: 10px 22px; min-height: 44px; }
 .center { text-align: center; }
 
 /* ---------- board ---------- */
@@ -45,6 +48,21 @@ body { background: var(--bg); color: #222; }
 .caption { color: var(--muted); font-size: 14px; max-width: 340px; margin: 4px auto; }
 .progress { color: var(--muted); font-size: 13px; }
 
+/* Move counter: big and easy to notice (participant feedback). */
+.move-counter {
+  display: table; margin: 6px auto 2px; padding: 4px 14px;   /* own line, centred */
+  border-radius: 999px; background: #eef3fb; color: var(--x);
+  font-size: 18px; font-weight: 700;
+}
+.move-counter .dots { letter-spacing: 3px; margin-left: 8px; font-size: 14px; }
+.move-counter .dot-done { color: var(--x); }
+.move-counter .dot-todo { color: #c5d3ea; }
+
+.hint {
+  background: #fff8e1; border-left: 4px solid var(--new);
+  padding: 6px 10px; margin: 6px 0 4px; font-size: 14px;
+}
+
 .q { margin: 14px 0 6px; font-weight: 600; }
 .game-row { display: grid; grid-template-columns: 210px 1fr 48px; gap: 10px; align-items: center; margin: 6px 0; }
 .game-row .name { font-weight: 600; }
@@ -61,6 +79,19 @@ input[type=range].untouched::-moz-range-thumb { opacity: 0; }
 
 fieldset[disabled] { opacity: 0.45; }
 fieldset { border: none; padding: 0; margin: 0; }
+
+/* ---------- phones ---------- */
+@media (max-width: 600px) {
+  :root { --cell: 56px; }
+  .jspsych-content { padding-left: 12px; padding-right: 12px; }
+  .judge-wrap { gap: 12px; }
+  .judge-left { flex: 1 1 100%; }
+  .judge-right { min-width: 0; flex: 1 1 100%; }
+  /* game name on its own line, then a full-width slider and the percentage */
+  .game-row { grid-template-columns: 1fr 44px; gap: 2px 10px; margin: 10px 0; }
+  .game-row .name { grid-column: 1 / -1; }
+  input[type=range] { height: 28px; }   /* easier to grab with a finger */
+}
 
 /* ---------- tutorial ---------- */
 .rule-card { display: flex; gap: 28px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 12px 0; }

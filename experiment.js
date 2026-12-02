@@ -6,6 +6,8 @@
 
 const params = new URLSearchParams(window.location.search);
 const DEBUG = params.get("debug") === "1";
+// Which deploy of the site this participant saw (the "?v=..." stamp on this script's URL).
+const SITE_VERSION = ((document.currentScript && document.currentScript.src.match(/[?&]v=(\w+)/)) || [])[1] || "dev";
 // Upload to DataPipe unless none is configured or the URL has ?nosave=1 (for our own testing).
 const UPLOAD = Boolean(CONFIG.DATAPIPE_EXPERIMENT_ID) && params.get("nosave") !== "1";
 const ANIM = DEBUG ? 0 : CONFIG.ANIMATION_MS;
@@ -64,8 +66,10 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
       return `
         <div class="judge-wrap">
           <div class="judge-left">
-            <div class="progress">${clip.id === "practice" ? "Practice clip" : `Clip ${clipNumber} of ${nClips}`}
-              &middot; X's move ${k} of ${clip.n_x_moves}</div>
+            <div class="progress">${clip.id === "practice" ? "Practice clip" : `Clip ${clipNumber} of ${nClips}`}</div>
+            <div class="move-counter">X's move ${k} of ${clip.n_x_moves}<span class="dots">${
+              Array.from({ length: clip.n_x_moves }, (_, i) =>
+                `<span class="${i < k ? "dot-done" : "dot-todo"}">●</span>`).join("")}</span></div>
             ${boardHTML(shown, { newest, pending: ANIM ? newest : [], id: "board" })}
             <p class="caption">${caption}</p>
           </div>
@@ -74,6 +78,8 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
               <div class="q">Which game do you think X and O are playing?</div>
               <div class="caption" style="margin:0 0 6px;max-width:none">Drag the sliders to show how likely each game is.
                 They are converted to percentages (right).</div>
+              ${k === 1 ? `<div class="hint">Hard to tell from just one move? That's fine. If you have no idea yet,
+                leave the game sliders as they are. For skill, a middle rating is fine.</div>` : ""}
               ${gameRows}
               <div class="q">How skilled is X (blue)?</div>
               <div class="caption" style="margin:0 0 6px;max-width:none">Out of 100 new players who just learned this game,
@@ -375,7 +381,8 @@ fetch("stimuli.json")
     // Practice: only the first 2 of X's moves, to keep it quick.
     const practice = { ...stim.practice, n_x_moves: 2, moves: stim.practice.moves.slice(0, 3) };
     jsPsych.data.addProperties({
-      pid: PID, debug: DEBUG, game_order: GAME_ORDER.join(","), started: new Date().toISOString(),
+      pid: PID, debug: DEBUG, site_version: SITE_VERSION,
+      game_order: GAME_ORDER.join(","), started: new Date().toISOString(),
     });
     const timeline = [consent, versionChoice, tutorial, clipTimeline(practice, 0, 0),
       mainBlock("short"), mainBlock("long"),
