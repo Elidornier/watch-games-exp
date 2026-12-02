@@ -40,6 +40,25 @@ const GAME_ORDER = jsPsych.randomization.shuffle(Object.keys(GAME_INFO));
 // move sliders when their belief changes. Reset at the start of every clip.
 let memory = null;
 
+// Ending early: from the practice clip on, every clip screen has an "end now" button.
+// Clicking it (and confirming) skips all remaining clips and the optional comments,
+// asks the two quick background questions, and saves what was answered so far.
+let ENDED_EARLY = false;
+const END_EARLY_HTML = `<button type="button" class="end-early" id="end-early">I'm bored: end now &amp; save my answers</button>`;
+
+function wireEndEarly() {
+  const b = document.getElementById("end-early");
+  if (!b) return;
+  b.addEventListener("click", () => {
+    if (!window.confirm("End the study now? Your answers so far will be saved.")) return;
+    ENDED_EARLY = true;
+    jsPsych.finishTrial({ ended_early_here: true });   // leave this screen without an answer
+  });
+}
+
+// Wrap a trial so it is skipped once the participant has ended early.
+const unlessEnded = trial => ({ timeline: [trial], conditional_function: () => !ENDED_EARLY });
+
 function judgmentTrial(clip, k, clipNumber, nClips) {
   // k = 1-based index of X's move. The board shows moves up to and including it.
   const shown = clip.moves.slice(0, 2 * k - 1);
@@ -66,7 +85,8 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
       return `
         <div class="judge-wrap">
           <div class="judge-left">
-            <div class="progress">${clip.id === "practice" ? "Practice clip" : `Clip ${clipNumber} of ${nClips}`}</div>
+            <div class="progress">${clip.id === "practice" ? "Practice clip" : `Clip ${clipNumber} of ${nClips}`}
+              &middot; ${END_EARLY_HTML}</div>
             <div class="move-counter">X's move ${k} of ${clip.n_x_moves}<span class="dots">${
               Array.from({ length: clip.n_x_moves }, (_, i) =>
                 `<span class="${i < k ? "dot-done" : "dot-todo"}">●</span>`).join("")}</span></div>
@@ -120,8 +140,12 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
       btn.disabled = true;
       let t = 0;
       if (ANIM) newest.forEach(idx => { t += ANIM; setTimeout(() => reveal(idx), t); });
-      setTimeout(() => { document.getElementById("answers").disabled = false; update(); }, t + (ANIM ? 300 : 0));
+      setTimeout(() => {
+        const answers = document.getElementById("answers");
+        if (answers) { answers.disabled = false; update(); }   // (screen may be gone if they ended early)
+      }, t + (ANIM ? 300 : 0));
       update();
+      wireEndEarly();
     },
     data: {
       task: clip.id === "practice" ? "practice" : "judgment",
@@ -130,6 +154,7 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
       x_move: k, n_x_moves: clip.n_x_moves, n_moves_shown: shown.length,
     },
     on_finish: data => {
+      if (data.ended_early_here) { data.task = "ended_early"; return; }   // no answer on this screen
       const r = data.response;
       const raw = Object.fromEntries(GAME_ORDER.map(g => [g, +r["g_" + g]]));
       const total = Object.values(raw).reduce((a, b) => a + b, 0);
@@ -146,16 +171,19 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
 function clipTimeline(clip, clipNumber, nClips) {
   const intro = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: clip.id === "practice"
+    stimulus: (clip.id === "practice"
       ? `<h3>Practice clip</h3><p>This one is just for practice.</p>`
       : `<h3>Clip ${clipNumber} of ${nClips}</h3>
-         <p>A new match: new players, and the game could be any of the four.</p>`,
+         <p>A new match: new players, and the game could be any of the four.</p>`)
+      + `<p class="progress">${END_EARLY_HTML}</p>`,
     choices: ["Start"],
     data: { task: "clip_intro", clip_id: clip.id },
+    on_load: wireEndEarly,
+    on_finish: data => { if (data.ended_early_here) data.task = "ended_early"; },
   };
   const judgments = [];
   for (let k = 1; k <= clip.n_x_moves; k++) judgments.push(judgmentTrial(clip, k, clipNumber, nClips));
-  return { timeline: [intro, ...judgments] };
+  return { timeline: [intro, ...judgments].map(unlessEnded) };
 }
 
 // ---------------------------------------------------------------------------
@@ -277,7 +305,10 @@ const background = {
     { prompt: "Did you use any outside help (other people, search, chatbots) during the study? (Your answer won't affect anything.)",
       name: "outside_help", options: ["No", "Yes"], required: true },
   ],
+  preamble: () => (ENDED_EARLY ? "<h3>Thanks! Two quick questions and you're done.</h3>" : ""),
   data: { task: "background" },
+  // Mark every row of this participant's data with whether they ended early.
+  on_finish: () => jsPsych.data.addProperties({ ended_early: ENDED_EARLY }),
 };
 
 const strategy = {
@@ -364,9 +395,12 @@ function mainBlock(version) {
   const clips = CLIPS[version];
   return {
     timeline: [
-      { type: jsPsychHtmlButtonResponse, choices: ["Begin"], data: { task: "begin_main" },
+      unlessEnded({ type: jsPsychHtmlButtonResponse, choices: ["Begin"], data: { task: "begin_main" },
         stimulus: `<h3>That's the practice done.</h3><p>Now the ${clips.length} real clips.
-                   Remember: each clip is a new match, and the game could be any of the four.</p>` },
+                   Remember: each clip is a new match, and the game could be any of the four.</p>
+                   <p class="progress">${END_EARLY_HTML}</p>`,
+        on_load: wireEndEarly,
+        on_finish: data => { if (data.ended_early_here) data.task = "ended_early"; } }),
       ...clips.map((c, i) => clipTimeline(c, i + 1, clips.length)),
     ],
     conditional_function: () => VERSION === version,
@@ -386,7 +420,7 @@ fetch("stimuli.json")
     });
     const timeline = [consent, versionChoice, tutorial, clipTimeline(practice, 0, 0),
       mainBlock("short"), mainBlock("long"),
-      background, strategy, ...saveTrials, finish];
+      background, unlessEnded(strategy), ...saveTrials, finish];
     jsPsych.run(timeline);
   })
   .catch(err => {

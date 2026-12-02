@@ -58,6 +58,13 @@ body { background: var(--bg); color: #222; }
 .move-counter .dot-done { color: var(--x); }
 .move-counter .dot-todo { color: #c5d3ea; }
 
+/* Small, unobtrusive "end now" button, styled as a link. */
+.end-early {
+  background: none; border: none; padding: 6px 2px; cursor: pointer;
+  color: var(--muted); font-size: 13px; text-decoration: underline;
+}
+.end-early:hover { color: #b00; }
+
 .hint {
   background: #fff8e1; border-left: 4px solid var(--new);
   padding: 6px 10px; margin: 6px 0 4px; font-size: 14px;
