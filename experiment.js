@@ -40,11 +40,13 @@ const GAME_ORDER = jsPsych.randomization.shuffle(Object.keys(GAME_INFO));
 // move sliders when their belief changes. Reset at the start of every clip.
 let memory = null;
 
-// Ending early: from the practice clip on, every clip screen has an "end now" button.
+// Ending early (LONG version only): from the practice clip on, every clip screen has an "end now" button.
 // Clicking it (and confirming) skips all remaining clips and the optional comments,
 // asks the two quick background questions, and saves what was answered so far.
 let ENDED_EARLY = false;
 const END_EARLY_HTML = `<button type="button" class="end-early" id="end-early">I'm bored: end now &amp; save my answers</button>`;
+// Only shown to long-version participants (VERSION is set before the practice clip).
+const endEarlyButton = (prefix = "") => (VERSION === "long" ? prefix + END_EARLY_HTML : "");
 
 function wireEndEarly() {
   const b = document.getElementById("end-early");
@@ -86,7 +88,7 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
         <div class="judge-wrap">
           <div class="judge-left">
             <div class="progress">${clip.id === "practice" ? "Practice clip" : `Clip ${clipNumber} of ${nClips}`}
-              &middot; ${END_EARLY_HTML}</div>
+              ${endEarlyButton("&middot; ")}</div>
             <div class="move-counter">X's move ${k} of ${clip.n_x_moves}<span class="dots">${
               Array.from({ length: clip.n_x_moves }, (_, i) =>
                 `<span class="${i < k ? "dot-done" : "dot-todo"}">●</span>`).join("")}</span></div>
@@ -171,11 +173,12 @@ function judgmentTrial(clip, k, clipNumber, nClips) {
 function clipTimeline(clip, clipNumber, nClips) {
   const intro = {
     type: jsPsychHtmlButtonResponse,
-    stimulus: (clip.id === "practice"
+    // A function, so the end button appears only for the long version.
+    stimulus: () => (clip.id === "practice"
       ? `<h3>Practice clip</h3><p>This one is just for practice.</p>`
       : `<h3>Clip ${clipNumber} of ${nClips}</h3>
          <p>A new match: new players, and the game could be any of the four.</p>`)
-      + `<p class="progress">${END_EARLY_HTML}</p>`,
+      + `<p class="progress">${endEarlyButton()}</p>`,
     choices: ["Start"],
     data: { task: "clip_intro", clip_id: clip.id },
     on_load: wireEndEarly,
@@ -398,7 +401,7 @@ function mainBlock(version) {
       unlessEnded({ type: jsPsychHtmlButtonResponse, choices: ["Begin"], data: { task: "begin_main" },
         stimulus: `<h3>That's the practice done.</h3><p>Now the ${clips.length} real clips.
                    Remember: each clip is a new match, and the game could be any of the four.</p>
-                   <p class="progress">${END_EARLY_HTML}</p>`,
+                   <p class="progress">${version === "long" ? END_EARLY_HTML : ""}</p>`,
         on_load: wireEndEarly,
         on_finish: data => { if (data.ended_early_here) data.task = "ended_early"; } }),
       ...clips.map((c, i) => clipTimeline(c, i + 1, clips.length)),
